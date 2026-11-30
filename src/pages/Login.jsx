@@ -1,41 +1,36 @@
-
-import { useState } from "react";
+﻿import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { apiFetch } from "../services/api";
-
+import { useAuth } from "../context/AuthContext";
 
 function Login() {
   const navigate = useNavigate();
+  const { login, loading } = useAuth();
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
 
-const handleSubmit = async (e) => {
-  e.preventDefault();
+  const handleSubmit = async (e) => {
+    e.preventDefault();
 
-  if (!email || !password) {
-    alert("Please complete all fields.");
-    return;
-  }
+    if (!email.trim() || !password) {
+      alert("Completa tu correo y contraseña.");
+      return;
+    }
 
-  try {
-    const data = await apiFetch("/api/auth/login", {
-      method: "POST",
-      body: JSON.stringify({
-        email,
-        password,
-      }),
-    });
+    try {
+      const user = await login(email.trim(), password);
 
-    localStorage.setItem("token", data.token);
-    localStorage.setItem("user", JSON.stringify(data.user));
+      alert("¡Inicio de sesión exitoso!");
 
-    alert("Login successful!");
-    navigate("/inventario");
-  } catch (error) {
-    alert(error.message);
-  }
-};
+      if (String(user?.rol || "").toUpperCase() === "ADMIN") {
+        navigate("/admin");
+      } else {
+        navigate("/inventario");
+      }
+    } catch (error) {
+      alert(error.message);
+    }
+  };
 
   return (
     <main className="login-container">
@@ -50,6 +45,7 @@ const handleSubmit = async (e) => {
             placeholder="Ingresa tu correo"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
+            required
           />
 
           <label>Contraseña</label>
@@ -58,9 +54,12 @@ const handleSubmit = async (e) => {
             placeholder="Ingresa tu contraseña"
             value={password}
             onChange={(e) => setPassword(e.target.value)}
+            required
           />
 
-          <button type="submit">Entrar</button>
+          <button type="submit" disabled={loading}>
+            {loading ? "Iniciando sesión..." : "Entrar"}
+          </button>
         </form>
 
         <p>
