@@ -1,42 +1,55 @@
-
+﻿import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
+import { apiFetch } from "../services/api";
+import { useAuth } from "../context/AuthContext";
 
 function MyLoans() {
   const navigate = useNavigate();
+  const { user, logout } = useAuth();
 
-  // Datos de ejemplo. Después se obtendrán desde la API.
-  const loans = [
-    {
-      id: 1,
-      equipment: "Basketball",
-      quantity: 1,
-      pickupDate: "2026-11-24",
-      returnDate: "2026-11-26",
-      purpose: "Basketball practice",
-      status: "ACTIVE",
-    },
-    {
-      id: 2,
-      equipment: "Football",
-      quantity: 2,
-      pickupDate: "2026-11-20",
-      returnDate: "2026-11-21",
-      purpose: "Football training",
-      status: "FINISHED",
-    },
-    {
-      id: 3,
-      equipment: "Volleyball",
-      quantity: 1,
-      pickupDate: "2026-11-18",
-      returnDate: "2026-11-19",
-      purpose: "Volleyball match",
-      status: "FINISHED",
-    },
-  ];
+  const [loans, setLoans] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    const loadLoans = async () => {
+      try {
+        setLoading(true);
+        setError("");
+
+        const data = await apiFetch("/api/sports/loans");
+        setLoans(Array.isArray(data) ? data : data?.loans || []);
+      } catch (err) {
+        setError(err.message || "No se pudieron cargar los préstamos.");
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    loadLoans();
+  }, []);
+
+  const activeLoans = loans.filter(
+    (loan) => String(loan.estatus || loan.estado || "").toUpperCase() === "ACTIVO"
+  );
+
+  const finishedLoans = loans.filter(
+    (loan) => String(loan.estatus || loan.estado || "").toUpperCase() === "FINALIZADO"
+  );
 
   const handleLogout = () => {
+    logout();
     navigate("/login");
+  };
+
+  const formatDate = (value) => {
+    if (!value) return "—";
+
+    const date = new Date(value);
+
+    if (Number.isNaN(date.getTime())) return value;
+
+    return date.toLocaleString("es-MX");
   };
 
   return (
@@ -46,11 +59,11 @@ function MyLoans() {
 
         <nav>
           <Link to="/inventario">Inventory</Link>
-          <Link to="/mis-prestamos">My Loans</Link>
+          <Link className="active" to="/mis-prestamos">My Loans</Link>
         </nav>
 
         <div className="user-menu">
-          <span>Student</span>
+          <span>{user?.nombre || "Usuario"}</span>
           <button onClick={handleLogout}>Logout</button>
         </div>
       </header>
@@ -59,7 +72,7 @@ function MyLoans() {
         <div className="page-heading">
           <div>
             <h1>My Loans</h1>
-            <p>Check your active loans and loan history.</p>
+            <p>Consulta tus préstamos y su estado actual.</p>
           </div>
 
           <Link to="/inventario" className="new-loan-button">
@@ -75,57 +88,81 @@ function MyLoans() {
 
           <div className="summary-card">
             <span>Active Loans</span>
-            <h2>
-              {loans.filter((loan) => loan.status === "ACTIVE").length}
-            </h2>
+            <h2>{activeLoans.length}</h2>
           </div>
 
           <div className="summary-card">
             <span>Finished Loans</span>
-            <h2>
-              {loans.filter((loan) => loan.status === "FINISHED").length}
-            </h2>
+            <h2>{finishedLoans.length}</h2>
           </div>
         </section>
 
         <section className="loans-table-container">
           <h2>Loan History</h2>
 
-          <table className="loans-table">
-            <thead>
-              <tr>
-                <th>Equipment</th>
-                <th>Quantity</th>
-                <th>Pickup Date</th>
-                <th>Return Date</th>
-                <th>Purpose</th>
-                <th>Status</th>
-              </tr>
-            </thead>
+          {loading && <p>Cargando préstamos...</p>}
 
-            <tbody>
-              {loans.map((loan) => (
-                <tr key={loan.id}>
-                  <td>{loan.equipment}</td>
-                  <td>{loan.quantity}</td>
-                  <td>{loan.pickupDate}</td>
-                  <td>{loan.returnDate}</td>
-                  <td>{loan.purpose}</td>
-                  <td>
-                    <span
-                      className={
-                        loan.status === "ACTIVE"
-                          ? "loan-status active"
-                          : "loan-status finished"
-                      }
-                    >
-                      {loan.status}
-                    </span>
-                  </td>
+          {error && <p className="unavailable">{error}</p>}
+
+          {!loading && !error && (
+            <table className="loans-table">
+              <thead>
+                <tr>
+                  <th>Equipment</th>
+                  <th>Quantity</th>
+                  <th>User</th>
+                  <th>Pickup Date</th>
+                  <th>Status</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+
+              <tbody>
+                {loans.length === 0 ? (
+                  <tr>
+                    <td colSpan="5">Todavía no tienes préstamos registrados.</td>
+                  </tr>
+                ) : (
+                  loans.map((loan) => {
+                    const status = String(
+                      loan.estatus || loan.estado || "SIN ESTADO"
+                    ).toUpperCase();
+
+                    const itemName =
+                      loan.item?.nombre ||
+                      loan.itemNombre ||
+                      loan.item?.name ||
+                      "Material deportivo";
+
+                    const userName =
+                      loan.usuario?.nombre ||
+                      loan.usuarioNombre ||
+                      user?.nombre ||
+                      "—";
+
+                    return (
+                      <tr key={loan.id}>
+                        <td>{itemName}</td>
+                        <td>{loan.cantidad ?? "—"}</td>
+                        <td>{userName}</td>
+                        <td>{formatDate(loan.horaSalida)}</td>
+                        <td>
+                          <span
+                            className={
+                              status === "ACTIVO"
+                                ? "loan-status active"
+                                : "loan-status finished"
+                            }
+                          >
+                            {status}
+                          </span>
+                        </td>
+                      </tr>
+                    );
+                  })
+                )}
+              </tbody>
+            </table>
+          )}
         </section>
       </main>
 
