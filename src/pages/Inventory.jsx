@@ -1,6 +1,7 @@
-
-import { useEffect, useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+﻿
+import AppHeader from "../components/AppHeader";
+import { useEffect, useMemo, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import { apiFetch } from "../services/api";
 
 function Inventory() {
@@ -30,11 +31,29 @@ function Inventory() {
     loadEquipment();
   }, []);
 
+  // Obtener automáticamente los deportes registrados.
+  const sports = useMemo(() => {
+    const uniqueSports = equipment
+      .map((item) =>
+        (item.deporte || item.deporteNombre || item.sport || "").trim()
+      )
+      .filter(Boolean);
+
+    return [...new Set(uniqueSports)].sort((a, b) =>
+      a.localeCompare(b, "es", { sensitivity: "base" })
+    );
+  }, [equipment]);
+
   const filteredEquipment = equipment.filter((item) => {
     const name = (item.nombre || item.name || "").toLowerCase();
-    const sportName = item.deporte || item.deporteNombre || item.sport || "";
+    const sportName = (
+      item.deporte ||
+      item.deporteNombre ||
+      item.sport ||
+      ""
+    ).trim();
 
-    const matchesSearch = name.includes(search.toLowerCase());
+    const matchesSearch = name.includes(search.trim().toLowerCase());
     const matchesSport =
       sport === "All Sports" || sportName === sport;
 
@@ -42,7 +61,11 @@ function Inventory() {
   });
 
   const handleSelect = (item) => {
-    const available = item.cantidadDisponible ?? item.disponibles ?? item.available ?? 0;
+    const available =
+      item.cantidadDisponible ??
+      item.disponibles ??
+      item.available ??
+      0;
 
     if (available <= 0) return;
 
@@ -57,22 +80,7 @@ function Inventory() {
 
   return (
     <div className="dashboard">
-      <header className="topbar">
-        <h2>UTR SPORTS</h2>
-        <span className="brand-separator">/</span>
-
-        <nav>
-          <Link className="active" to="/inventario">
-            Inventory
-          </Link>
-          <Link to="/mis-prestamos">My Loans</Link>
-        </nav>
-
-        <div className="user-menu">
-          <span>Student</span>
-          <Link to="/login">Logout</Link>
-        </div>
-      </header>
+      <AppHeader active="inventory" />
 
       <main className="inventory-content">
         <div className="page-heading">
@@ -93,14 +101,17 @@ function Inventory() {
             onChange={(e) => setSearch(e.target.value)}
           />
 
-          <select value={sport} onChange={(e) => setSport(e.target.value)}>
-            <option>All Sports</option>
-            <option>Basketball</option>
-            <option>Football</option>
-            <option>Volleyball</option>
-            <option>Badminton</option>
-            <option>Training</option>
-            <option>Table tennis</option>
+          <select
+            value={sport}
+            onChange={(e) => setSport(e.target.value)}
+          >
+            <option value="All Sports">All Sports</option>
+
+            {sports.map((sportName) => (
+              <option key={sportName} value={sportName}>
+                {sportName}
+              </option>
+            ))}
           </select>
         </div>
 
@@ -122,33 +133,47 @@ function Inventory() {
                 </thead>
 
                 <tbody>
-                  {filteredEquipment.map((item) => {
-                    const available =
-                      item.cantidadDisponible ??
-                      item.disponibles ??
-                      item.available ??
-                      0;
+                  {filteredEquipment.length > 0 ? (
+                    filteredEquipment.map((item) => {
+                      const available =
+                        item.cantidadDisponible ??
+                        item.disponibles ??
+                        item.available ??
+                        0;
 
-                    return (
-                      <tr key={item.id}>
-                        <td>{item.nombre || item.name}</td>
-                        <td>{item.deporte || item.deporteNombre || item.sport}</td>
-                        <td>{available}</td>
-                        <td>
-                          {available > 0 ? (
-                            <button
-                              className="select-button"
-                              onClick={() => handleSelect(item)}
-                            >
-                              Select
-                            </button>
-                          ) : (
-                            <span className="unavailable">Unavailable</span>
-                          )}
-                        </td>
-                      </tr>
-                    );
-                  })}
+                      return (
+                        <tr key={item.id}>
+                          <td>{item.nombre || item.name}</td>
+                          <td>
+                            {item.deporte ||
+                              item.deporteNombre ||
+                              item.sport}
+                          </td>
+                          <td>{available}</td>
+                          <td>
+                            {available > 0 ? (
+                              <button
+                                className="select-button"
+                                onClick={() => handleSelect(item)}
+                              >
+                                Select
+                              </button>
+                            ) : (
+                              <span className="unavailable">
+                                Unavailable
+                              </span>
+                            )}
+                          </td>
+                        </tr>
+                      );
+                    })
+                  ) : (
+                    <tr>
+                      <td colSpan="4" className="empty-inventory">
+                        No equipment found for this sport.
+                      </td>
+                    </tr>
+                  )}
                 </tbody>
               </table>
             </div>
@@ -162,7 +187,7 @@ function Inventory() {
 
       <footer className="dashboard-footer">
         <span>Universidad Tecnológica El Retoño</span>
-        <span>Préstamo de equipo deportivo</span>
+        <span>Prestamo de equipo deportivo</span>
       </footer>
     </div>
   );

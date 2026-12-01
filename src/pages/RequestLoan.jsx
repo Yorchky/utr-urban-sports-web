@@ -1,3 +1,4 @@
+﻿import AppHeader from "../components/AppHeader";
 
 import { useState } from "react";
 import { Link, useNavigate, useLocation } from "react-router-dom";
@@ -31,7 +32,7 @@ function RequestLoan() {
     e.preventDefault();
 
     if (!selectedItem.itemId) {
-      alert("Selecciona un artículo desde el inventario.");
+      alert("Selecciona un artÃ­culo desde el inventario.");
       return;
     }
 
@@ -46,7 +47,7 @@ function RequestLoan() {
     const quantity = Number(formData.quantity);
 
     if (!Number.isInteger(quantity) || quantity < 1) {
-      alert("La cantidad debe ser un número entero mayor que cero.");
+      alert("La cantidad debe ser un nÃºmero entero mayor que cero.");
       return;
     }
 
@@ -67,10 +68,10 @@ function RequestLoan() {
         }),
       });
 
-      alert("Solicitud de préstamo registrada correctamente.");
+      alert("Solicitud de prestamo registrada correctamente.");
       navigate("/mis-prestamos");
     } catch (error) {
-      alert(error.message || "No se pudo registrar el préstamo.");
+      alert(error.message || "No se pudo registrar el prestamo.");
     } finally {
       setLoading(false);
     }
@@ -78,24 +79,11 @@ function RequestLoan() {
 
   return (
     <div className="dashboard">
-      <header className="topbar">
-        <h2>UTR SPORTS</h2>
-        <span className="brand-separator">/</span>
-
-        <nav>
-          <Link to="/inventario">Inventory</Link>
-          <Link to="/mis-prestamos">My Loans</Link>
-        </nav>
-
-        <div className="user-menu">
-          <span>Student</span>
-          <Link to="/login">Logout</Link>
-        </div>
-      </header>
+      <AppHeader active="inventory" />
 
       <main className="loan-content">
         <Link className="back-link" to="/inventario">
-          ← Inventory
+          ⬅ Inventory
         </Link>
 
         <h1>Request Loan</h1>
@@ -164,10 +152,11 @@ function RequestLoan() {
 
       <footer className="dashboard-footer">
         <span>Universidad Tecnológica El Retoño</span>
-        <span>Préstamo de equipo deportivo</span>
+        <span>Prestamo de equipo deportivo</span>
       </footer>
     </div>
   );
 }
 
 export default RequestLoan;
+

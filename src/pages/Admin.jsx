@@ -1,11 +1,29 @@
-﻿import { useEffect, useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+﻿import AppHeader from "../components/AppHeader";
+import { useEffect, useState } from "react";
 import { apiFetch } from "../services/api";
 import { useAuth } from "../context/AuthContext";
 
+function getNextMaterialCode(items) {
+  const usedNumbers = new Set(
+    items
+      .map((item) => {
+        const match = String(item.codigo || "").match(/^DEP-(\d+)$/i);
+        return match ? Number(match[1]) : null;
+      })
+      .filter((number) => number !== null),
+  );
+
+  let nextNumber = Math.max(0, ...usedNumbers) + 1;
+
+  while (usedNumbers.has(nextNumber)) {
+    nextNumber++;
+  }
+
+  return `DEP-${String(nextNumber).padStart(3, "0")}`;
+}
+
 function Admin() {
-  const navigate = useNavigate();
-  const { user, logout } = useAuth();
+  const { user } = useAuth();
 
   const [items, setItems] = useState([]);
   const [loans, setLoans] = useState([]);
@@ -20,6 +38,15 @@ function Admin() {
     deporte: "",
     estadoFisico: "BUENO",
     cantidadTotal: 1,
+  });
+
+  const [editingItemId, setEditingItemId] = useState(null);
+  const [itemEdits, setItemEdits] = useState({});
+
+  const [returningLoanId, setReturningLoanId] = useState(null);
+  const [returnForm, setReturnForm] = useState({
+    estadoDevolucion: "BUENO",
+    notas: "",
   });
 
   const loadData = async () => {
@@ -38,21 +65,27 @@ function Admin() {
       const data = results[0].value;
       setItems(Array.isArray(data) ? data : data?.items || []);
     } else {
-      nextErrors.push("Inventario: " + results[0].reason.message);
+      nextErrors.push(
+        "Inventario: " + (results[0].reason?.message || "Error al cargar"),
+      );
     }
 
     if (results[1].status === "fulfilled") {
       const data = results[1].value;
       setLoans(Array.isArray(data) ? data : data?.loans || []);
     } else {
-      nextErrors.push("Préstamos: " + results[1].reason.message);
+      nextErrors.push(
+        "Préstamos: " + (results[1].reason?.message || "Error al cargar"),
+      );
     }
 
     if (results[2].status === "fulfilled") {
       const data = results[2].value;
       setUsers(Array.isArray(data) ? data : data?.users || []);
     } else {
-      nextErrors.push("Usuarios: " + results[2].reason.message);
+      nextErrors.push(
+        "Usuarios: " + (results[2].reason?.message || "Error al cargar"),
+      );
     }
 
     setErrors(nextErrors);
@@ -68,12 +101,12 @@ function Admin() {
     setMessage("");
 
     if (
-      !form.codigo.trim() ||
       !form.nombre.trim() ||
       !form.deporte.trim() ||
+      !Number.isInteger(Number(form.cantidadTotal)) ||
       Number(form.cantidadTotal) < 1
     ) {
-      setMessage("Completa todos los campos correctamente.");
+      setMessage("Completa los campos correctamente.");
       return;
     }
 
@@ -81,7 +114,7 @@ function Admin() {
       await apiFetch("/api/sports/items", {
         method: "POST",
         body: JSON.stringify({
-          codigo: form.codigo.trim(),
+          codigo: nextGeneratedCode,
           nombre: form.nombre.trim(),
           deporte: form.deporte.trim(),
           estadoFisico: form.estadoFisico,
@@ -97,38 +130,33 @@ function Admin() {
         estadoFisico: "BUENO",
         cantidadTotal: 1,
       });
+
       await loadData();
     } catch (error) {
       setMessage(error.message);
     }
   };
 
-  const handleUpdateItem = async (item) => {
-    const estadoFisico = window.prompt(
-      "Estado físico: NUEVO, BUENO o DESGASTADO",
-      item.estadoFisico || "BUENO"
-    );
+  const startEditingItem = (item) => {
+    setEditingItemId(item.id);
+    setItemEdits({
+      ...itemEdits,
+      [item.id]: {
+        estadoFisico: item.estadoFisico || "BUENO",
+        cantidadTotal: item.cantidadTotal ?? 1,
+      },
+    });
+  };
 
-    if (!estadoFisico) return;
+  const handleSaveItem = async (item) => {
+    const edit = itemEdits[item.id];
 
-    const normalizedState = estadoFisico.trim().toUpperCase();
-
-    if (!["NUEVO", "BUENO", "DESGASTADO"].includes(normalizedState)) {
-      alert("Estado físico no válido.");
-      return;
-    }
-
-    const cantidad = window.prompt(
-      "Cantidad total:",
-      String(item.cantidadTotal ?? 1)
-    );
-
-    if (cantidad === null) return;
-
-    const cantidadTotal = Number(cantidad);
-
-    if (!Number.isInteger(cantidadTotal) || cantidadTotal < 1) {
-      alert("La cantidad debe ser un entero mayor que cero.");
+    if (
+      !edit ||
+      !Number.isInteger(Number(edit.cantidadTotal)) ||
+      Number(edit.cantidadTotal) < 1
+    ) {
+      setMessage("La cantidad debe ser un número entero mayor que cero.");
       return;
     }
 
@@ -136,12 +164,13 @@ function Admin() {
       await apiFetch(`/api/sports/items/${item.id}`, {
         method: "PATCH",
         body: JSON.stringify({
-          estadoFisico: normalizedState,
-          cantidadTotal,
+          estadoFisico: edit.estadoFisico,
+          cantidadTotal: Number(edit.cantidadTotal),
         }),
       });
 
       setMessage("Material actualizado correctamente.");
+      setEditingItemId(null);
       await loadData();
     } catch (error) {
       setMessage(error.message);
@@ -149,32 +178,22 @@ function Admin() {
   };
 
   const handleReturn = async (loan) => {
-    const estadoDevolucion = window.prompt(
-      "Estado de devolución: BUENO o DANADO",
-      "BUENO"
-    );
-
-    if (!estadoDevolucion) return;
-
-    const normalizedState = estadoDevolucion.trim().toUpperCase();
-
-    if (!["BUENO", "DANADO"].includes(normalizedState)) {
-      alert("El estado debe ser BUENO o DANADO.");
-      return;
-    }
-
-    const notas = window.prompt("Notas de devolución:", "") ?? "";
-
     try {
       await apiFetch(`/api/sports/loans/${loan.loanId}/return`, {
         method: "PATCH",
         body: JSON.stringify({
-          estadoDevolucion: normalizedState,
-          notas,
+          estadoDevolucion: returnForm.estadoDevolucion,
+          notas: returnForm.notas.trim(),
         }),
       });
 
       setMessage("Devolución registrada correctamente.");
+      setReturningLoanId(null);
+      setReturnForm({
+        estadoDevolucion: "BUENO",
+        notas: "",
+      });
+
       await loadData();
     } catch (error) {
       setMessage(error.message);
@@ -182,6 +201,11 @@ function Admin() {
   };
 
   const handleRoleChange = async (targetUser, rol) => {
+    if (String(targetUser.id) === String(user?.id)) {
+      setMessage("No puedes cambiar tu propio rol.");
+      return;
+    }
+
     try {
       await apiFetch(`/api/users/${targetUser.id}/role`, {
         method: "PATCH",
@@ -195,31 +219,57 @@ function Admin() {
     }
   };
 
-  const handleLogout = () => {
-    logout();
-    navigate("/login");
+  const handleToggleStatus = async (targetUser) => {
+    if (String(targetUser.id) === String(user?.id)) {
+      setMessage("No puedes desactivar tu propia cuenta.");
+      return;
+    }
+
+    try {
+      await apiFetch(`/api/users/${targetUser.id}/status`, {
+        method: "PATCH",
+        body: JSON.stringify({
+          activo: !targetUser.activo,
+        }),
+      });
+
+      setMessage(
+        targetUser.activo
+          ? "Usuario desactivado correctamente."
+          : "Usuario activado correctamente.",
+      );
+
+      await loadData();
+    } catch (error) {
+      setMessage(error.message);
+    }
   };
 
   const activeLoans = loans.filter(
-    (loan) => String(loan.estatus || "").toUpperCase() === "ACTIVO"
+    (loan) => String(loan.estatus || "").toUpperCase() === "ACTIVO",
   );
+
+  const nameOptions = [
+    ...new Set(items.map((item) => item.nombre).filter(Boolean)),
+  ];
+
+  const sportOptions = [
+    ...new Set([
+      ...items.map((item) => item.deporte).filter(Boolean),
+      "Fútbol",
+      "Básquetbol",
+      "Voleibol",
+      "Béisbol",
+      "Tenis",
+      "Atletismo",
+      "Otro",
+    ]),
+  ];
+  const nextGeneratedCode = getNextMaterialCode(items);
 
   return (
     <div className="dashboard">
-      <header className="topbar">
-        <h2>UTR SPORTS</h2>
-
-        <nav>
-          <Link to="/inventario">Inventory</Link>
-          <Link to="/mis-prestamos">My Loans</Link>
-          <Link className="active" to="/admin">Administration</Link>
-        </nav>
-
-        <div className="user-menu">
-          <span>{user?.nombre || "Administrador"}</span>
-          <button onClick={handleLogout}>Logout</button>
-        </div>
-      </header>
+      <AppHeader active="admin" />
 
       <main className="inventory-content">
         <div className="page-heading">
@@ -227,15 +277,18 @@ function Admin() {
             <h1>Panel de administración</h1>
             <p>Gestión de material, préstamos y usuarios.</p>
           </div>
+
           <button className="primary-button" onClick={loadData}>
             Actualizar datos
           </button>
         </div>
 
-        {message && <p>{message}</p>}
+        {message && <p role="status">{message}</p>}
 
         {errors.map((error, index) => (
-          <p className="unavailable" key={index}>{error}</p>
+          <p className="unavailable" key={index}>
+            {error}
+          </p>
         ))}
 
         {loading ? (
@@ -247,10 +300,12 @@ function Admin() {
                 <span>Materiales</span>
                 <h2>{items.length}</h2>
               </div>
+
               <div className="summary-card">
                 <span>Préstamos activos</span>
                 <h2>{activeLoans.length}</h2>
               </div>
+
               <div className="summary-card">
                 <span>Usuarios</span>
                 <h2>{users.length}</h2>
@@ -261,31 +316,53 @@ function Admin() {
               <h2>Registrar material deportivo</h2>
 
               <form onSubmit={handleCreateItem} className="admin-form">
-                <label>Código</label>
+                <label>Código automático</label>
                 <input
-                  value={form.codigo}
-                  onChange={(e) => setForm({ ...form, codigo: e.target.value })}
-                  required
+                  value={nextGeneratedCode}
+                  readOnly
+                  title="El código se genera automáticamente"
                 />
 
                 <label>Nombre</label>
+
                 <input
+                  list="materiales-disponibles"
                   value={form.nombre}
                   onChange={(e) => setForm({ ...form, nombre: e.target.value })}
+                  placeholder="Ej. Balón de fútbol"
                   required
                 />
 
+                <datalist id="materiales-disponibles">
+                  {nameOptions.map((name) => (
+                    <option key={name} value={name} />
+                  ))}
+                </datalist>
+
                 <label>Deporte</label>
+
                 <input
+                  list="deportes-disponibles"
                   value={form.deporte}
-                  onChange={(e) => setForm({ ...form, deporte: e.target.value })}
+                  onChange={(e) =>
+                    setForm({ ...form, deporte: e.target.value })
+                  }
+                  placeholder="Selecciona o escribe un deporte"
                   required
                 />
+
+                <datalist id="deportes-disponibles">
+                  {sportOptions.map((sport) => (
+                    <option key={sport} value={sport} />
+                  ))}
+                </datalist>
 
                 <label>Estado físico</label>
                 <select
                   value={form.estadoFisico}
-                  onChange={(e) => setForm({ ...form, estadoFisico: e.target.value })}
+                  onChange={(e) =>
+                    setForm({ ...form, estadoFisico: e.target.value })
+                  }
                 >
                   <option value="NUEVO">NUEVO</option>
                   <option value="BUENO">BUENO</option>
@@ -296,8 +373,11 @@ function Admin() {
                 <input
                   type="number"
                   min="1"
+                  step="1"
                   value={form.cantidadTotal}
-                  onChange={(e) => setForm({ ...form, cantidadTotal: e.target.value })}
+                  onChange={(e) =>
+                    setForm({ ...form, cantidadTotal: e.target.value })
+                  }
                   required
                 />
 
@@ -309,6 +389,7 @@ function Admin() {
 
             <section className="loans-table-container">
               <h2>Inventario deportivo</h2>
+
               <table className="inventory-table">
                 <thead>
                   <tr>
@@ -321,31 +402,103 @@ function Admin() {
                     <th>Acción</th>
                   </tr>
                 </thead>
+
                 <tbody>
-                  {items.map((item) => (
-                    <tr key={item.id}>
-                      <td>{item.codigo}</td>
-                      <td>{item.nombre}</td>
-                      <td>{item.deporte}</td>
-                      <td>{item.estadoFisico}</td>
-                      <td>{item.cantidadTotal}</td>
-                      <td>{item.disponibles ?? item.cantidadDisponible ?? "—"}</td>
-                      <td>
-                        <button
-                          className="select-button"
-                          onClick={() => handleUpdateItem(item)}
-                        >
-                          Editar
-                        </button>
-                      </td>
-                    </tr>
-                  ))}
+                  {items.map((item) => {
+                    const editing = editingItemId === item.id;
+                    const edit = itemEdits[item.id] || {};
+
+                    return (
+                      <tr key={item.id}>
+                        <td>{item.codigo}</td>
+                        <td>{item.nombre}</td>
+                        <td>{item.deporte}</td>
+
+                        <td>
+                          {editing ? (
+                            <select
+                              value={edit.estadoFisico}
+                              onChange={(e) =>
+                                setItemEdits({
+                                  ...itemEdits,
+                                  [item.id]: {
+                                    ...edit,
+                                    estadoFisico: e.target.value,
+                                  },
+                                })
+                              }
+                            >
+                              <option value="NUEVO">NUEVO</option>
+                              <option value="BUENO">BUENO</option>
+                              <option value="DESGASTADO">DESGASTADO</option>
+                            </select>
+                          ) : (
+                            item.estadoFisico
+                          )}
+                        </td>
+
+                        <td>
+                          {editing ? (
+                            <input
+                              type="number"
+                              min="1"
+                              step="1"
+                              value={edit.cantidadTotal}
+                              onChange={(e) =>
+                                setItemEdits({
+                                  ...itemEdits,
+                                  [item.id]: {
+                                    ...edit,
+                                    cantidadTotal: e.target.value,
+                                  },
+                                })
+                              }
+                            />
+                          ) : (
+                            item.cantidadTotal
+                          )}
+                        </td>
+
+                        <td>
+                          {item.disponibles ?? item.cantidadDisponible ?? "—"}
+                        </td>
+
+                        <td>
+                          {editing ? (
+                            <>
+                              <button
+                                className="primary-button"
+                                onClick={() => handleSaveItem(item)}
+                              >
+                                Guardar
+                              </button>
+
+                              <button
+                                className="select-button"
+                                onClick={() => setEditingItemId(null)}
+                              >
+                                Cancelar
+                              </button>
+                            </>
+                          ) : (
+                            <button
+                              className="select-button"
+                              onClick={() => startEditingItem(item)}
+                            >
+                              Editar
+                            </button>
+                          )}
+                        </td>
+                      </tr>
+                    );
+                  })}
                 </tbody>
               </table>
             </section>
 
             <section className="loans-table-container">
               <h2>Préstamos y devoluciones</h2>
+
               <table className="loans-table">
                 <thead>
                   <tr>
@@ -357,22 +510,77 @@ function Admin() {
                     <th>Acción</th>
                   </tr>
                 </thead>
+
                 <tbody>
                   {loans.map((loan) => (
                     <tr key={loan.loanId}>
                       <td>{loan.item || "—"}</td>
                       <td>{loan.usuario || "—"}</td>
                       <td>{loan.cantidad}</td>
-                      <td>{loan.horaSalida ? new Date(loan.horaSalida).toLocaleString("es-MX") : "—"}</td>
+                      <td>
+                        {loan.horaSalida
+                          ? new Date(loan.horaSalida).toLocaleString("es-MX")
+                          : "—"}
+                      </td>
                       <td>{loan.estatus}</td>
+
                       <td>
                         {String(loan.estatus).toUpperCase() === "ACTIVO" ? (
-                          <button
-                            className="select-button"
-                            onClick={() => handleReturn(loan)}
-                          >
-                            Recibir devolución
-                          </button>
+                          returningLoanId === loan.loanId ? (
+                            <div>
+                              <select
+                                value={returnForm.estadoDevolucion}
+                                onChange={(e) =>
+                                  setReturnForm({
+                                    ...returnForm,
+                                    estadoDevolucion: e.target.value,
+                                  })
+                                }
+                              >
+                                <option value="BUENO">BUENO</option>
+                                <option value="DANADO">DAÑADO</option>
+                              </select>
+
+                              <input
+                                type="text"
+                                placeholder="Notas (opcional)"
+                                value={returnForm.notas}
+                                onChange={(e) =>
+                                  setReturnForm({
+                                    ...returnForm,
+                                    notas: e.target.value,
+                                  })
+                                }
+                              />
+
+                              <button
+                                className="primary-button"
+                                onClick={() => handleReturn(loan)}
+                              >
+                                Confirmar devolución
+                              </button>
+
+                              <button
+                                className="select-button"
+                                onClick={() => setReturningLoanId(null)}
+                              >
+                                Cancelar
+                              </button>
+                            </div>
+                          ) : (
+                            <button
+                              className="select-button"
+                              onClick={() => {
+                                setReturningLoanId(loan.loanId);
+                                setReturnForm({
+                                  estadoDevolucion: "BUENO",
+                                  notas: "",
+                                });
+                              }}
+                            >
+                              Recibir devolución
+                            </button>
+                          )
                         ) : (
                           "—"
                         )}
@@ -385,6 +593,7 @@ function Admin() {
 
             <section className="loans-table-container">
               <h2>Administrar usuarios</h2>
+
               <table className="loans-table">
                 <thead>
                   <tr>
@@ -394,27 +603,48 @@ function Admin() {
                     <th>Rol</th>
                     <th>Estado</th>
                     <th>Actualizar rol</th>
+                    <th>Cuenta</th>
                   </tr>
                 </thead>
+
                 <tbody>
-                  {users.map((targetUser) => (
-                    <tr key={targetUser.id}>
-                      <td>{targetUser.nombre}</td>
-                      <td>{targetUser.matricula}</td>
-                      <td>{targetUser.email}</td>
-                      <td>{targetUser.rol}</td>
-                      <td>{targetUser.activo ? "Activo" : "Inactivo"}</td>
-                      <td>
-                        <select
-                          value={targetUser.rol}
-                          onChange={(e) => handleRoleChange(targetUser, e.target.value)}
-                        >
-                          <option value="USER">USER</option>
-                          <option value="ADMIN">ADMIN</option>
-                        </select>
-                      </td>
-                    </tr>
-                  ))}
+                  {users.map((targetUser) => {
+                    const isCurrentUser =
+                      String(targetUser.id) === String(user?.id);
+
+                    return (
+                      <tr key={targetUser.id}>
+                        <td>{targetUser.nombre}</td>
+                        <td>{targetUser.matricula}</td>
+                        <td>{targetUser.email}</td>
+                        <td>{targetUser.rol}</td>
+                        <td>{targetUser.activo ? "Activo" : "Inactivo"}</td>
+
+                        <td>
+                          <select
+                            value={targetUser.rol}
+                            disabled={isCurrentUser}
+                            onChange={(e) =>
+                              handleRoleChange(targetUser, e.target.value)
+                            }
+                          >
+                            <option value="USER">USER</option>
+                            <option value="ADMIN">ADMIN</option>
+                          </select>
+                        </td>
+
+                        <td>
+                          <button
+                            className="select-button"
+                            disabled={isCurrentUser}
+                            onClick={() => handleToggleStatus(targetUser)}
+                          >
+                            {targetUser.activo ? "Desactivar" : "Activar"}
+                          </button>
+                        </td>
+                      </tr>
+                    );
+                  })}
                 </tbody>
               </table>
             </section>
@@ -426,5 +656,4 @@ function Admin() {
 }
 
 export default Admin;
-
 

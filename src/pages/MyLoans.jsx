@@ -1,12 +1,9 @@
-﻿import { useEffect, useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+﻿import AppHeader from "../components/AppHeader";
+import { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
 import { apiFetch } from "../services/api";
-import { useAuth } from "../context/AuthContext";
 
 function MyLoans() {
-  const navigate = useNavigate();
-  const { user, logout } = useAuth();
-
   const [loans, setLoans] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -30,17 +27,14 @@ function MyLoans() {
   }, []);
 
   const activeLoans = loans.filter(
-    (loan) => String(loan.estatus || loan.estado || "").toUpperCase() === "ACTIVO"
+    (loan) =>
+      String(loan.estatus || loan.estado || "").toUpperCase() === "ACTIVO"
   );
 
   const finishedLoans = loans.filter(
-    (loan) => String(loan.estatus || loan.estado || "").toUpperCase() === "FINALIZADO"
+    (loan) =>
+      String(loan.estatus || loan.estado || "").toUpperCase() === "FINALIZADO"
   );
-
-  const handleLogout = () => {
-    logout();
-    navigate("/login");
-  };
 
   const formatDate = (value) => {
     if (!value) return "—";
@@ -52,21 +46,36 @@ function MyLoans() {
     return date.toLocaleString("es-MX");
   };
 
+  const getItemName = (loan) => {
+    if (typeof loan.item === "string" && loan.item.trim()) {
+      return loan.item;
+    }
+
+    return (
+      loan.item?.nombre ||
+      loan.item?.name ||
+      loan.itemNombre ||
+      loan.nombreItem ||
+      "Material deportivo"
+    );
+  };
+
+  const getUserName = (loan) => {
+    if (typeof loan.usuario === "string" && loan.usuario.trim()) {
+      return loan.usuario;
+    }
+
+    return (
+      loan.usuario?.nombre ||
+      loan.usuario?.name ||
+      loan.usuarioNombre ||
+      "—"
+    );
+  };
+
   return (
     <div className="dashboard">
-      <header className="topbar">
-        <h2>UTR SPORTS</h2>
-
-        <nav>
-          <Link to="/inventario">Inventory</Link>
-          <Link className="active" to="/mis-prestamos">My Loans</Link>
-        </nav>
-
-        <div className="user-menu">
-          <span>{user?.nombre || "Usuario"}</span>
-          <button onClick={handleLogout}>Logout</button>
-        </div>
-      </header>
+      <AppHeader active="loans" />
 
       <main className="loans-content">
         <div className="page-heading">
@@ -119,31 +128,21 @@ function MyLoans() {
               <tbody>
                 {loans.length === 0 ? (
                   <tr>
-                    <td colSpan="5">Todavía no tienes préstamos registrados.</td>
+                    <td colSpan="5">
+                      Todavía no tienes préstamos registrados.
+                    </td>
                   </tr>
                 ) : (
-                  loans.map((loan) => {
+                  loans.map((loan, index) => {
                     const status = String(
                       loan.estatus || loan.estado || "SIN ESTADO"
                     ).toUpperCase();
 
-                    const itemName =
-                      loan.item?.nombre ||
-                      loan.itemNombre ||
-                      loan.item?.name ||
-                      "Material deportivo";
-
-                    const userName =
-                      loan.usuario?.nombre ||
-                      loan.usuarioNombre ||
-                      user?.nombre ||
-                      "—";
-
                     return (
-                      <tr key={loan.id}>
-                        <td>{itemName}</td>
+                      <tr key={loan.loanId || loan.id || index}>
+                        <td>{getItemName(loan)}</td>
                         <td>{loan.cantidad ?? "—"}</td>
-                        <td>{userName}</td>
+                        <td>{getUserName(loan)}</td>
                         <td>{formatDate(loan.horaSalida)}</td>
                         <td>
                           <span
