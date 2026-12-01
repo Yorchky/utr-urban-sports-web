@@ -1,16 +1,31 @@
-# React + Vite
+# UTR SPORTS - Sistema de Prestamo de Material Deportivo
 
-This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
+Aplicacion web desarrollada con React y Vite para administrar el inventario y los prestamos deportivos de la UTR.
 
-Currently, two official plugins are available:
+## Tecnologias
+- React
+- Vite
+- JavaScript
+- CSS
+- API REST
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+## Instalacion
+1. Clonar el repositorio.
+2. Ejecutar npm install.
+3. Crear el archivo .env tomando como referencia .env.example.
+4. Configurar VITE_API_URL y VITE_API_APP_TOKEN.
 
-## React Compiler
+## Ejecucion
+- npm run dev: iniciar en desarrollo.
+- npm run build: compilar para produccion.
+- npm run preview: probar la compilacion.
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+## Funcionalidades
+- Inicio de sesion y registro.
+- Consulta de inventario.
+- Solicitud y consulta de prestamos.
+- Administracion de materiales y devoluciones.
+- Administracion de usuarios y roles.
 
-## Expanding the Oxlint configuration
-
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and Oxlint's TypeScript related rules in your project.
+## Repositorio
+https://github.com/Yorchky/utr-urban-sports-web
