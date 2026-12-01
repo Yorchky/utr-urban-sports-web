@@ -23,12 +23,14 @@ export default function AppHeader({ active }) {
           Inventory
         </Link>
 
-        <Link
-          className={active === "loans" ? "active" : ""}
-          to="/mis-prestamos"
-        >
-          My Loans
-        </Link>
+        {!isAdmin && (
+          <Link
+            className={active === "loans" ? "active" : ""}
+            to="/mis-prestamos"
+          >
+            My Loans
+          </Link>
+        )}
 
         {isAdmin && (
           <Link
