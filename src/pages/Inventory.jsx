@@ -1,11 +1,12 @@
-﻿
-import AppHeader from "../components/AppHeader";
+﻿import AppHeader from "../components/AppHeader";
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
+import { useAuth } from "../context/AuthContext";
 import { apiFetch } from "../services/api";
 
 function Inventory() {
   const navigate = useNavigate();
+  const { isAdmin } = useAuth();
 
   const [search, setSearch] = useState("");
   const [sport, setSport] = useState("All Sports");
@@ -31,7 +32,6 @@ function Inventory() {
     loadEquipment();
   }, []);
 
-  // Obtener automáticamente los deportes registrados.
   const sports = useMemo(() => {
     const uniqueSports = equipment
       .map((item) =>
@@ -61,6 +61,8 @@ function Inventory() {
   });
 
   const handleSelect = (item) => {
+    if (isAdmin) return;
+
     const available =
       item.cantidadDisponible ??
       item.disponibles ??
@@ -85,12 +87,14 @@ function Inventory() {
       <main className="inventory-content">
         <div className="page-heading">
           <h1>Inventory</h1>
-          <button
-            className="primary-button"
-            onClick={() => navigate("/solicitar-prestamo")}
-          >
-            Request Loan
-          </button>
+          {!isAdmin && (
+            <button
+              className="primary-button"
+              onClick={() => document.getElementById("inventory-list")?.scrollIntoView({ behavior: "smooth" })}
+            >
+              Request Loan
+            </button>
+          )}
         </div>
 
         <div className="inventory-filters">
@@ -121,14 +125,14 @@ function Inventory() {
 
         {!loading && !error && (
           <>
-            <div className="inventory-table-container">
+            <div id="inventory-list" className="inventory-table-container">
               <table className="inventory-table">
                 <thead>
                   <tr>
                     <th>Equipment</th>
                     <th>Sport</th>
                     <th>Available</th>
-                    <th>Action</th>
+                    {!isAdmin && <th>Action</th>}
                   </tr>
                 </thead>
 
@@ -150,26 +154,31 @@ function Inventory() {
                               item.sport}
                           </td>
                           <td>{available}</td>
-                          <td>
-                            {available > 0 ? (
-                              <button
-                                className="select-button"
-                                onClick={() => handleSelect(item)}
-                              >
-                                Select
-                              </button>
-                            ) : (
-                              <span className="unavailable">
-                                Unavailable
-                              </span>
-                            )}
-                          </td>
+                          {!isAdmin && (
+                            <td>
+                              {available > 0 ? (
+                                <button
+                                  className="select-button"
+                                  onClick={() => handleSelect(item)}
+                                >
+                                  Select
+                                </button>
+                              ) : (
+                                <span className="unavailable">
+                                  Unavailable
+                                </span>
+                              )}
+                            </td>
+                          )}
                         </tr>
                       );
                     })
                   ) : (
                     <tr>
-                      <td colSpan="4" className="empty-inventory">
+                      <td
+                        colSpan={isAdmin ? 3 : 4}
+                        className="empty-inventory"
+                      >
                         No equipment found for this sport.
                       </td>
                     </tr>
@@ -194,3 +203,6 @@ function Inventory() {
 }
 
 export default Inventory;
+
+
+

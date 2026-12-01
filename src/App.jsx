@@ -13,6 +13,16 @@ function PrivateRoute() {
   return isAuthenticated ? <Outlet /> : <Navigate to="/login" replace />;
 }
 
+function UserRoute() {
+  const { isAuthenticated, isAdmin } = useAuth();
+
+  if (!isAuthenticated) {
+    return <Navigate to="/login" replace />;
+  }
+
+  return isAdmin ? <Navigate to="/admin" replace /> : <Outlet />;
+}
+
 function AdminRoute() {
   const { isAuthenticated, isAdmin } = useAuth();
 
@@ -32,6 +42,9 @@ function AppRoutes() {
 
       <Route element={<PrivateRoute />}>
         <Route path="/inventario" element={<Inventory />} />
+      </Route>
+
+      <Route element={<UserRoute />}>
         <Route path="/solicitar-prestamo" element={<RequestLoan />} />
         <Route path="/mis-prestamos" element={<MyLoans />} />
       </Route>
