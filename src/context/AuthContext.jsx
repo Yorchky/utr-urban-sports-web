@@ -57,7 +57,7 @@ export function AuthProvider({ children }) {
     setUser(null);
   };
 
-  const isAdmin = String(user?.rol || "").toUpperCase() === "ADMIN";
+  const isAdmin = String(user?.rol || "").trim().toUpperCase() === "ADMIN";
 
   return (
     <AuthContext.Provider
@@ -77,3 +77,4 @@ export function useAuth() {
 
   return context;
 }
+
